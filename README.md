@@ -93,7 +93,7 @@ Pre-compiled standalone binaries can be built from source or verified from offic
 
 | Platform | Binary / Executable | SHA-256 Checksum |
 | --- | --- | --- |
-| Windows (x64) | luxac.exe | B92920EDFE98F2C5B89FB4E9215D10ACF17538C2397CC37A8E8FA84CC67B05CE |
+| 🪟 **Windows (x64)** | [luxac.exe](https://github.com/luxaecosystem/luxa-lang/releases/download/v0.2.10/luxac.exe) ([zip](https://github.com/luxaecosystem/luxa-lang/releases/download/v0.2.10/luxac-v0.2.10-windows-x64.zip)) | B92920EDFE98F2C5B89FB4E9215D10ACF17538C2397CC37A8E8FA84CC67B05CE |
 
 > **Note on Windows SmartScreen**: Because luxac.exe is an independent open-source binary and not signed with an enterprise EV code-signing certificate, Windows Defender SmartScreen may display a warning on first execution. Click **More info** -> **Run anyway**, or compile directly from source:
 > `ash
