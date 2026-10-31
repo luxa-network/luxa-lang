@@ -48,11 +48,9 @@ This extension gives you everything you need to write LX comfortably: highlighti
 
 You can also use the **▶** button in the editor title bar, or right-click inside a `.lx` file.
 
-<!--
-  Tip for the Marketplace page: add a short GIF here showing the underline
-  appearing while typing, and a screenshot of the Dual View output.
-  e.g. ![Live diagnostics](images/diagnostics.gif)
--->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/luxaecosystem/luxa-lang/main/images/ide-screenshot.png" alt="LUXA IDE and LX Compiler Workspace" width="100%" />
+</p>
 
 ## Live diagnostics
 

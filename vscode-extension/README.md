@@ -48,11 +48,9 @@ This extension gives you everything you need to write LX comfortably: highlighti
 
 You can also use the **▶** button in the editor title bar, or right-click inside a `.lx` file.
 
-<!--
-  Tip for the Marketplace page: add a short GIF here showing the underline
-  appearing while typing, and a screenshot of the Dual View output.
-  e.g. ![Live diagnostics](images/diagnostics.gif)
--->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/luxaecosystem/luxa-lang/main/images/ide-screenshot.png" alt="LUXA IDE and LX Compiler Workspace" width="100%" />
+</p>
 
 ## Live diagnostics
 
@@ -93,7 +91,7 @@ Pre-compiled standalone binaries can be built from source or verified from offic
 
 | Platform | Binary / Executable | SHA-256 Checksum |
 | --- | --- | --- |
-| Windows (x64) | luxac.exe | B92920EDFE98F2C5B89FB4E9215D10ACF17538C2397CC37A8E8FA84CC67B05CE |
+| 🪟 **Windows (x64)** | [luxac.exe](https://github.com/luxaecosystem/luxa-lang/releases/download/v0.2.10/luxac.exe) ([zip](https://github.com/luxaecosystem/luxa-lang/releases/download/v0.2.10/luxac-v0.2.10-windows-x64.zip)) | B92920EDFE98F2C5B89FB4E9215D10ACF17538C2397CC37A8E8FA84CC67B05CE |
 
 > **Note on Windows SmartScreen**: Because luxac.exe is an independent open-source binary and not signed with an enterprise EV code-signing certificate, Windows Defender SmartScreen may display a warning on first execution. Click **More info** -> **Run anyway**, or compile directly from source:
 > `ash
