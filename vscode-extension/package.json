@@ -16,18 +16,23 @@
     "theme": "dark"
   },
   "engines": {
-    "vscode": "^1.75.0"
+    "vscode": "^1.82.0"
   },
   "activationEvents": [
     "workspaceContains:**/*.lx"
   ],
   "categories": [
     "Programming Languages",
-    "Snippets"
+    "Snippets",
+    "Linters"
   ],
   "keywords": [
     "lx",
-    "luxa"
+    "luxa",
+    "cosmwasm",
+    "solidity",
+    "blockchain",
+    "smart-contracts"
   ],
   "contributes": {
     "configuration": {
