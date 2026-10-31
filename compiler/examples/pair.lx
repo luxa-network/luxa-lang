@@ -1,0 +1,95 @@
+version = 1.0;
+
+use luxa::math;
+
+contract LuxaSwapPair {
+    state {
+        owner: address;
+        denom_a: string;
+        denom_b: string;
+        reserve_a: u256;
+        reserve_b: u256;
+        total_lp_supply: u256;
+        lp_balances: map[address]u256;
+    }
+
+    constant FEE_NUMERATOR: u256 = 9970;
+    constant FEE_DENOMINATOR: u256 = 10000;
+
+    event LiquidityAdded(provider: address, amount_a: u256, amount_b: u256, lp_minted: u256);
+    event LiquidityRemoved(provider: address, amount_a: u256, amount_b: u256, lp_burned: u256);
+    event SwapExecuted(trader: address, denom_in: string, amount_in: u256, amount_out: u256);
+
+    init() {
+        owner = sender;
+        denom_a = "uluxa";
+        denom_b = "ushard";
+        reserve_a = 0;
+        reserve_b = 0;
+        total_lp_supply = 0;
+    }
+
+    action provide_liquidity(amount_a: u256, amount_b: u256) {
+        verify amount_a > 0, "Amount A must be greater than zero";
+        verify amount_b > 0, "Amount B must be greater than zero";
+
+        mut let lp_to_mint: u256 = 0;
+
+        if (total_lp_supply == 0) {
+            lp_to_mint = luxa::math::sqrt(amount_a * amount_b);
+        } else {
+            let share_a: u256 = (amount_a * total_lp_supply) / reserve_a;
+            let share_b: u256 = (amount_b * total_lp_supply) / reserve_b;
+            lp_to_mint = luxa::math::min(share_a, share_b);
+        }
+
+        verify lp_to_mint > 0, "Insufficient liquidity minted";
+
+        lp_balances[sender] = lp_balances[sender] + lp_to_mint;
+        total_lp_supply = total_lp_supply + lp_to_mint;
+        reserve_a = reserve_a + amount_a;
+        reserve_b = reserve_b + amount_b;
+
+        emit LiquidityAdded(sender, amount_a, amount_b, lp_to_mint);
+    }
+
+    action swap(offer_denom: string, offer_amount: u256, min_return: u256) {
+        verify offer_amount > 0, "Offer amount must be greater than zero";
+
+        mut let return_amount: u256 = 0;
+
+        if (offer_denom == denom_a) {
+            let offer_with_fee: u256 = offer_amount * FEE_NUMERATOR;
+            let numerator: u256 = offer_with_fee * reserve_b;
+            let denominator: u256 = (reserve_a * FEE_DENOMINATOR) + offer_with_fee;
+            
+            return_amount = numerator / denominator;
+            verify return_amount >= min_return, "Slippage tolerance exceeded";
+            verify return_amount < reserve_b, "Insufficient reserve B in pool";
+
+            reserve_a = reserve_a + offer_amount;
+            reserve_b = reserve_b - return_amount;
+        } else {
+            let offer_with_fee: u256 = offer_amount * FEE_NUMERATOR;
+            let numerator: u256 = offer_with_fee * reserve_a;
+            let denominator: u256 = (reserve_b * FEE_DENOMINATOR) + offer_with_fee;
+            
+            return_amount = numerator / denominator;
+            verify return_amount >= min_return, "Slippage tolerance exceeded";
+            verify return_amount < reserve_a, "Insufficient reserve A in pool";
+
+            reserve_b = reserve_b + offer_amount;
+            reserve_a = reserve_a - return_amount;
+        }
+
+        emit SwapExecuted(sender, offer_denom, offer_amount, return_amount);
+    }
+
+    query get_reserves() -> (u256, u256, u256) {
+        return (reserve_a, reserve_b, total_lp_supply);
+    }
+
+    query get_lp_balance(account: address) -> u256 {
+        return lp_balances[account];
+    }
+}

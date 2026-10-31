@@ -1,0 +1,104 @@
+{
+  "LX Smart Contract Boilerplate": {
+    "prefix": "contract",
+    "body": [
+      "version = 1.0;",
+      "",
+      "contract ${1:StakingVault} {",
+      "    state {",
+      "        total_staked: u256;",
+      "        stakers: map[address]u256;",
+      "        staking_epoch: map[address]u64;",
+      "    }",
+      "",
+      "    event Staked(account: address, amount: u256);",
+      "",
+      "    init() {",
+      "        total_staked = 0;",
+      "    }",
+      "",
+      "    action ${2:stake}() {",
+      "        verify value > 0, \"Stake amount must be greater than zero\";",
+      "        stakers[caller] = stakers[caller] + value;",
+      "        staking_epoch[caller] = height;",
+      "        total_staked = total_staked + value;",
+      "        emit Staked(caller, value);",
+      "    }",
+      "",
+      "    query get_staked_balance(account: address) -> u256 {",
+      "        return stakers[account];",
+      "    }",
+      "}"
+    ],
+    "description": "Complete LX Smart Contract skeleton with state, events, actions, and queries"
+  },
+  "LX Action Function": {
+    "prefix": "action",
+    "body": [
+      "action ${1:actionName}(${2:param}: ${3:u256}) {",
+      "    verify ${4:condition}, \"${5:Unauthorized or invalid state}\";",
+      "    $0",
+      "}"
+    ],
+    "description": "Action function for state-mutating transactions"
+  },
+  "LX Query Function": {
+    "prefix": "query",
+    "body": [
+      "query ${1:queryName}(${2:account}: ${3:address}) -> ${4:u256} {",
+      "    return ${5:0};",
+      "}"
+    ],
+    "description": "Read-only query function"
+  },
+  "LX Verify Invariant": {
+    "prefix": "verify",
+    "body": [
+      "verify ${1:condition}, \"${2:Invariant check failed}\";"
+    ],
+    "description": "Security invariant assertion"
+  },
+  "LX Emit Event": {
+    "prefix": "emit",
+    "body": [
+      "emit ${1:EventName}(${2:args});"
+    ],
+    "description": "Broadcast an on-chain event"
+  },
+  "Import module": {
+    "prefix": "use",
+    "body": [
+      "use ${1:luxa}::${2:math};"
+    ],
+    "description": "Import an LX standard library module"
+  },
+  "luxa::math::min": {
+    "prefix": "math.min",
+    "body": ["luxa::math::min(${1:a}, ${2:b})"],
+    "description": "Standard library min function"
+  },
+  "luxa::math::max": {
+    "prefix": "math.max",
+    "body": ["luxa::math::max(${1:a}, ${2:b})"],
+    "description": "Standard library max function"
+  },
+  "luxa::math::sqrt": {
+    "prefix": "math.sqrt",
+    "body": ["luxa::math::sqrt(${1:x})"],
+    "description": "Standard library integer square root function"
+  },
+  "LX Error Definition": {
+    "prefix": "error",
+    "body": [
+      "error ${1:ErrorName}(${2:param}: ${3:u256});"
+    ],
+    "description": "Define a gas-efficient custom error"
+  },
+  "LX Verify with Error": {
+    "prefix": "verify_err",
+    "body": [
+      "verify ${1:condition}, ${2:ErrorName}(${3:args});"
+    ],
+    "description": "Security invariant check asserting a custom error"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "name": "lx-lang",
+  "displayName": "LuxaLang - LX Language Tools",
+  "description": "Language tooling, syntax highlighting and snippets for LX",
+  "version": "0.2.10",
+  "publisher": "luxa-ecosystem",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/luxaecosystem/luxa-lang"
+  },
+  "license": "MIT",
+  "main": "./extension.js",
+  "icon": "images/logo.png",
+  "galleryBanner": {
+    "color": "#0d1117",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "activationEvents": [
+    "workspaceContains:**/*.lx"
+  ],
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "lx",
+    "luxa"
+  ],
+  "contributes": {
+    "configuration": {
+      "title": "LX",
+      "properties": {
+        "lx.luxacPath": {
+          "type": "string",
+          "default": "luxac",
+          "description": "Path to the luxac executable."
+        },
+        "lx.compilerEndpoint": {
+          "type": "string",
+          "default": "https://compiler.luxaecosystem.xyz/api/compile",
+          "description": "HTTP endpoint URL for the LX compiler service (supports local or private endpoints for privacy)."
+        },
+        "lx.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show LX diagnostics while editing, opening, and saving LX documents."
+        },
+        "lx.diagnostics.delay": {
+          "type": "number",
+          "default": 300,
+          "minimum": 0,
+          "description": "Delay in milliseconds after the last edit before running diagnostics."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "lx.compileContract",
+        "title": "LX: Compile Source",
+        "icon": "$(play)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "lx.compileContract",
+          "when": "resourceExtname == .lx",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "lx.compileContract",
+          "when": "resourceExtname == .lx",
+          "group": "1_modification"
+        }
+      ]
+    },
+    "languages": [
+      {
+        "id": "lx",
+        "aliases": ["LX", "lx", "LUXA", "luxa"],
+        "extensions": [".lx", ".luxa"],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/logo.png",
+          "dark": "./images/logo.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lx",
+        "scopeName": "source.lx",
+        "path": "./syntaxes/lx.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "lx",
+        "path": "./snippets/lx.json"
+      }
+    ]
+  }
+}

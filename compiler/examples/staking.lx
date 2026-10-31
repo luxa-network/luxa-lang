@@ -1,0 +1,16 @@
+contract Staking {
+    state { stake: map[address]u256; last: map[address]u64; }
+    constant COOLDOWN: u64 = 60;
+    error InsufficientStake(have: u256, need: u256);
+    error Cooldown(remaining: u64);
+    event Unstaked(who: address, amount: u256, at: u64)
+    action unstake(amount: u256) {
+        verify stake[caller] >= amount, InsufficientStake(stake[caller], amount);
+        verify time >= last[caller] + COOLDOWN, Cooldown(last[caller] + COOLDOWN - time);
+        stake[caller] -= amount;
+        last[caller] = time;
+        emit Unstaked(caller, amount, time);
+    }
+    action stake_in() { stake[caller] += value; last[caller] = time; }
+    query get_stake(who: address) -> u256 { return stake[who]; }
+}

@@ -1,0 +1,12 @@
+version = 1.0;
+
+contract TestIDE {
+    state {
+        valore: u999; // Tipo non valido
+    }
+
+    action test() {
+        let a = 10;
+        a = 20; // Variabile non mutabile
+    }
+}

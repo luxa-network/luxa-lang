@@ -1,0 +1,79 @@
+version = 1.0;
+
+/**
+ * MOJO Token Contract (Sovereign Pure Hard-Cap)
+ * - Name: MOJO
+ * - Symbol: MOJO
+ * - Target Recipient / Creator: luxa1nmctaex587fvu6kfvxzas5jagsr7vtrxz6njec
+ * - Supply: 1,000,000 MOJO (1_000_000_000_000 micro-units, 6 decimals)
+ * - Mint: NONE (Strictly Hard-Capped, No Inflation)
+ * - Burn: ENABLED (Deflationary)
+ */
+contract MojoToken {
+    state {
+        owner: address;
+        name: string;
+        symbol: string;
+        decimals: u64;
+        total_supply: u256;
+        balances: map[address]u256;
+    }
+
+    event Transfer(from: address, to: address, amount: u256);
+    event Burn(burner: address, amount: u256);
+
+    // Inizializzazione: alloca esattamente 1,000,000 MOJO al creatore
+    init() {
+        owner = sender;
+        name = "MOJO";
+        symbol = "MOJO";
+        decimals = 6;
+        total_supply = 1000000000000;
+        balances[sender] = 1000000000000;
+
+        emit Transfer(sender, sender, total_supply);
+    }
+
+    // Trasferimento standard tra utenti o verso contratti DEX
+    action transfer(recipient: address, amount: u256) {
+        verify amount > 0, "Transfer amount must be greater than zero";
+        verify balances[sender] >= amount, "Insufficient MOJO balance";
+
+        balances[sender] = balances[sender] - amount;
+        balances[recipient] = balances[recipient] + amount;
+
+        emit Transfer(sender, recipient, amount);
+    }
+
+    // Brucia token: riduce sia il saldo del mittente che la supply totale
+    action burn(amount: u256) {
+        verify amount > 0, "Burn amount must be greater than zero";
+        verify balances[sender] >= amount, "Insufficient MOJO balance to burn";
+
+        balances[sender] = balances[sender] - amount;
+        total_supply = total_supply - amount;
+
+        emit Burn(sender, amount);
+    }
+
+    // Query ufficiali per il DEX e i wallet
+    query get_name() -> string {
+        return name;
+    }
+
+    query get_symbol() -> string {
+        return symbol;
+    }
+
+    query get_decimals() -> u64 {
+        return decimals;
+    }
+
+    query get_total_supply() -> u256 {
+        return total_supply;
+    }
+
+    query balance_of(account: address) -> u256 {
+        return balances[account];
+    }
+}
