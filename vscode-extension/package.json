@@ -2,7 +2,7 @@
   "name": "lx-lang",
   "displayName": "LuxaLang - LX Language Tools",
   "description": "Language tooling, syntax highlighting and snippets for LX",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "publisher": "luxa-ecosystem",
   "repository": {
     "type": "git",
