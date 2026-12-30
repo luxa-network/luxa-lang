@@ -5,11 +5,11 @@ use crate::ast::*;
 use crate::fixed;
 
 thread_local! {
-    /// Nomi delle costanti `fixed`/`confidence` del contratto in corso di
-    /// generazione: servono per decidere quando una moltiplicazione o una
-    /// divisione va riscalata per 10^18 (come fa il generatore CosmWasm).
+    /// Names of `fixed`/`confidence` constants in the contract being generated:
+    /// used to decide when multiplication or division must be rescaled
+    /// by 10^18 (matching the CosmWasm generator).
     static FIXED_CONSTS: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
-    /// Nomi degli `error` dichiarati: `verify c, Nome(..)` diventa `revert Nome(..)`.
+    /// Names of declared `error` items: `verify c, Name(..)` becomes `revert Name(..)`.
     static ERROR_NAMES: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
 }
 
@@ -106,10 +106,10 @@ pub fn generate(program: &Program) -> String {
 
     // 4. Built-in helpers & Standard Library
     out.push_str("    // --- HELPERS ---\n");
-    out.push_str("    /// Scala dei numeri a virgola fissa (18 decimali), identica a CosmWasm.\n");
+    out.push_str("    /// Fixed-point scale (18 decimals), matching CosmWasm.\n");
     out.push_str("    uint256 internal constant FIXED_SCALE = 1000000000000000000;\n\n");
 
-    // Indice limitato a 90, come su CosmWasm: stesso comportamento sui due target.
+    // Index capped at 90, matching CosmWasm for identical behavior across both targets.
     out.push_str("    function fibo(uint64 n) internal pure returns (uint256) {\n");
     out.push_str("        if (n > 90) n = 90;\n");
     out.push_str("        if (n == 0) return 0;\n");
@@ -123,7 +123,7 @@ pub fn generate(program: &Program) -> String {
     out.push_str("        return b;\n");
     out.push_str("    }\n\n");
 
-    // Conversioni esplicite `u64(x)` (con controllo di overflow) e `u256(x)`.
+    // Explicit conversions `u64(x)` (with overflow check) and `u256(x)`.
     out.push_str("    function _luxaToU64(uint256 x) internal pure returns (uint64) {\n");
     out.push_str("        require(x <= type(uint64).max, \"conversion to u64 failed: value is too large\");\n");
     out.push_str("        return uint64(x);\n");
@@ -233,8 +233,8 @@ fn codegen_stmt(stmt: &Stmt, indent: &str) -> String {
     match &stmt.kind {
         StmtKind::Verify { cond, message } => {
             let cond_code = codegen_expr(cond);
-            // Errore tipizzato: `revert Nome(args)` (piu' compatibile di `require(c, Errore())`,
-            // che richiede solc >= 0.8.26 e, fino alla 0.8.27, la pipeline via-IR).
+            // Typed error: `revert Name(args)` (more compatible than `require(c, Error())`,
+            // which requires solc >= 0.8.26 and, up to 0.8.27, the via-IR pipeline).
             if let Expr::Call(callee, args) = message {
                 if let Expr::Ident(n) = &**callee {
                     if is_error_name(n) {
@@ -330,10 +330,10 @@ fn codegen_expr(expr: &Expr) -> String {
         Expr::BoolLit(b) => b.to_string(),
         Expr::Ident(name) => match name.as_str() {
             "sender" | "caller" => "msg.sender".to_string(),
-            // uint64: stesso tipo (u64) del lato CosmWasm, altrimenti `return (.., height)`
-            // con un `u64` dichiarato non compila su EVM
+            // uint64: matches u64 on CosmWasm, otherwise `return (.., height)`
+            // with a declared `u64` will not compile on EVM
             "height" => "uint64(block.number)".to_string(),
-            // uint64: stesso tipo (u64, secondi) del lato CosmWasm
+            // uint64: matches u64 (seconds) on CosmWasm
             "time" => "uint64(block.timestamp)".to_string(),
             "value" => "msg.value".to_string(),
             _ => name.clone(),
@@ -374,7 +374,7 @@ fn codegen_expr(expr: &Expr) -> String {
             format!("({}{})", op, inner_code)
         }
         Expr::Binary(left, op, right) => {
-            // Aritmetica a virgola fissa: stesse formule del generatore CosmWasm.
+            // Fixed-point arithmetic: same formulas as the CosmWasm generator.
             if op == "*" {
                 if let Some(f) = fixed_operand(right) {
                     return format!("(({} * {}) / FIXED_SCALE)", codegen_expr(left), f);
@@ -404,7 +404,7 @@ fn codegen_expr(expr: &Expr) -> String {
     }
 }
 
-/// Un valore di ritorno Solidity, con `memory` per stringhe e array.
+/// A Solidity return value type, adding `memory` for strings and arrays.
 fn return_slot(ty: &Type) -> String {
     let ty_str = map_type_to_solidity(ty);
     if ty_str == "string" || ty_str.ends_with("[]") {
@@ -414,7 +414,7 @@ fn return_slot(ty: &Type) -> String {
     }
 }
 
-/// Operando a virgola fissa (letterale decimale o costante `fixed`), gia' scalato.
+/// Fixed-point operand (decimal literal or `fixed` constant), already scaled.
 fn fixed_operand(e: &Expr) -> Option<String> {
     match e {
         Expr::FloatLit(s) => Some(fixed::literal_to_raw(s)),
@@ -444,16 +444,16 @@ fn map_type_to_solidity(ty: &Type) -> String {
             map_type_to_solidity(v)
         ),
         Type::List(elem) => format!("{}[]", map_type_to_solidity(elem)),
-        // Solidity non ha un tipo tupla: `check.rs` le ammette solo come ritorno
-        // di query, gestito a parte in `generate`. Qui e' solo una difesa.
+        // Solidity has no storable tuple type: `check.rs` allows tuples only as
+        // query return types, handled separately in `generate`. This is just a guard.
         Type::Tuple(items) => format!(
             "({})",
             items.iter().map(map_type_to_solidity).collect::<Vec<_>>().join(", ")
         ),
     }
 }
-/// Letterale stringa Solidity. Escape di `\`, `"` e a-capo; i caratteri non
-/// ASCII richiedono il prefisso `unicode"..."` (altrimenti solc rifiuta il file).
+/// Solidity string literal. Escapes `\`, `"`, and newlines; non-ASCII characters
+/// require the `unicode"..."` prefix (otherwise solc rejects the file).
 fn sol_str(s: &str) -> String {
     let mut body = String::with_capacity(s.len() + 2);
     for ch in s.chars() {

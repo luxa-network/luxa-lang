@@ -1,27 +1,23 @@
-# LX diagnostics (luxac) — sottolineature degli errori in VS Code
+# LX diagnostics (`luxac`) — error underlines in VS Code
 
-Mostra gli errori di `luxac` (sintassi, nomi, tipi) come sottolineature rosse e nel pannello **Problemi**,
-mentre scrivi: il testo viene passato a `luxac - --diagnostics` dallo stdin, quindi funziona anche sulle
-modifiche non salvate.
+Displays `luxac` errors (syntax, names, types) as red underlines and in the **Problems** panel while you type: the document text is passed to `luxac - --diagnostics` via stdin, so it works on unsaved edits too.
 
-## Integrazione nella tua estensione `luxa-lang`
-1. Copia `src/luxac.ts` e `src/diagnostics.ts` accanto al tuo `extension.ts`.
-2. In `activate(context)` aggiungi: `registerLxDiagnostics(context);`
-3. Nel tuo `package.json` copia le tre voci `lx.luxacPath`, `lx.diagnostics.enable`, `lx.diagnostics.delay`
-   da `contributes.configuration`.
-4. Nel tuo `activationEvents` assicurati di attivarti su `onLanguage:lx`.
+## Integration in the `luxa-lang` extension
+1. Copy `src/luxac.ts` and `src/diagnostics.ts` next to your `extension.ts`.
+2. In `activate(context)`, add: `registerLxDiagnostics(context);`
+3. In your `package.json`, copy the three settings: `lx.luxacPath`, `lx.diagnostics.enable`, `lx.diagnostics.delay`.
+4. In your `activationEvents`, make sure you activate on `onLanguage:lx`.
 
-I file si riconoscono per `languageId === "lx"` **oppure** estensione `.lx`, quindi funziona anche se rinomini l'id del linguaggio.
+Files are recognized by `languageId === "lx"` **or** the `.lx` extension, so it works even if the language id is renamed.
 
-## Come funziona
-- `luxac - --diagnostics` stampa un array JSON con TUTTI i problemi: `{severity, message, line, column}`.
-  `line`/`column` sono 1-based, e la colonna e' in **byte UTF-8**: `spanFor` la converte nelle unita' UTF-16 di VS Code
-  (necessario con testo arabo/accentato prima del punto dell'errore).
-- Una sola esecuzione per documento: se scrivi mentre `luxac` gira, quella vecchia viene annullata e la sua risposta scartata.
-- Se `luxac` non e' nel PATH compare un solo avviso con il pulsante per aprire `lx.luxacPath`.
+## How it works
+- `luxac - --diagnostics` prints a JSON array containing ALL problems: `{severity, message, line, column}`.
+  `line`/`column` are 1-based, and `column` is in **UTF-8 bytes**: `spanFor` converts it to VS Code UTF-16 code units
+  (required when Arabic or accented text appears before the error position).
+- Only one run per document at a time: if you keep typing while `luxac` is running, the previous run is canceled and its output is discarded.
+- If `luxac` is not in `PATH`, a single warning notification appears with a button to open `lx.luxacPath`.
 
-## Sviluppo
-```
-npm install
-LUXAC=/percorso/di/luxac npm test      # compila e lancia 17 test (usano il vero binario luxac)
+## Tests
+```sh
+LUXAC=/path/to/luxac npm test   # compiles and runs 17 tests against the real luxac binary
 ```

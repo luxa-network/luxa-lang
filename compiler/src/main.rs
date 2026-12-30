@@ -8,7 +8,7 @@ fn main() -> ExitCode {
 
     if args.len() < 2 {
         eprintln!("Usage: luxac <file.lx | -> [--json | --diagnostics]");
-        eprintln!("  `-` legge il sorgente dallo stdin; --diagnostics stampa i problemi come JSON");
+        eprintln!("  `-` reads source from stdin; --diagnostics prints problems as JSON");
         return ExitCode::FAILURE;
     }
 
@@ -35,7 +35,7 @@ fn main() -> ExitCode {
         }
     };
 
-    // Per l'editor: un array JSON con TUTTI i problemi (vuoto = valido).
+    // For the editor: a JSON array containing ALL problems (empty = valid).
     if diagnostics_mode {
         let diags = luxac::diagnose(&source);
         println!("{}", serde_json::to_string(&diags).unwrap());

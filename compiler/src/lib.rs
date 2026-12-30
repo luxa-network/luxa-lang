@@ -23,7 +23,7 @@ pub struct CompilationResult {
 pub struct CompilationError {
     pub message: String,
     pub line: usize,
-    /// Colonna 1-based (0 = sconosciuta). `default` per restare compatibili col JSON precedente.
+    /// 1-based column (0 = unknown). `default` preserves compatibility with previous JSON output.
     #[serde(default)]
     pub column: usize,
 }
@@ -42,10 +42,10 @@ impl fmt::Display for CompilationError {
 
 impl std::error::Error for CompilationError {}
 
-/// Esegue il parsing del sorgente .luxa, la verifica semantica/tipi
-/// e genera i target CosmWasm (Rust) e Solidity (EVM) assieme all'AST serializzato.
+/// Parses the `.lx`/`.luxa` source, runs semantic and type verification,
+/// and generates both CosmWasm (Rust) and Solidity (EVM) targets along with the serialized AST.
 pub fn compile_luxa(source: &str) -> Result<CompilationResult, CompilationError> {
-    // 1-2b. Parsing, controllo dei nomi e type checking
+    // 1-2b. Parsing, name checking, and type checking
     let program = front_end(source).map_err(into_error)?;
 
     // 3. Generazione Codice Target
@@ -67,7 +67,7 @@ pub fn compile_luxa(source: &str) -> Result<CompilationResult, CompilationError>
     })
 }
 
-/// Legge un prefisso `riga:colonna: ` da un messaggio semantico.
+/// Reads a `line:col: ` prefix from a semantic diagnostic message.
 fn split_position(msg: &str) -> Option<(usize, usize, &str)> {
     let mut it = msg.splitn(3, ':');
     let line = it.next()?.parse().ok()?;
@@ -75,8 +75,8 @@ fn split_position(msg: &str) -> Option<(usize, usize, &str)> {
     Some((line, col, it.next()?.trim_start()))
 }
 
-/// Un problema riportato dal compilatore, con posizione 1-based (0 = sconosciuta).
-/// E' il formato che consuma l'editor (VS Code) per le sottolineature.
+/// A compiler diagnostic with 1-based position (0 = unknown).
+/// This is the format consumed by the editor (VS Code) for underlines.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Diagnostic {
     pub severity: String,
@@ -97,8 +97,8 @@ fn to_diagnostic(problem: &str) -> Diagnostic {
     }
 }
 
-/// Parsing + nomi + tipi. Si ferma alla prima fase che trova problemi, ma
-/// riporta *tutti* i problemi di quella fase.
+/// Parsing + name checking + type checking. Stops at the first phase with
+/// issues, reporting *all* issues found in that phase.
 fn front_end(source: &str) -> Result<ast::Program, Vec<Diagnostic>> {
     let mut program = parser::parse_source(source).map_err(|e| {
         vec![Diagnostic { severity: "error".into(), message: e.message, line: e.line, column: e.col }]
@@ -116,7 +116,7 @@ fn front_end(source: &str) -> Result<ast::Program, Vec<Diagnostic>> {
     Ok(program)
 }
 
-/// Tutti i problemi del sorgente (vuoto = valido), senza generare codice.
+/// Returns all issues in the source (empty = valid) without generating code.
 pub fn diagnose(source: &str) -> Vec<Diagnostic> {
     match front_end(source) {
         Ok(_) => Vec::new(),
@@ -124,8 +124,8 @@ pub fn diagnose(source: &str) -> Vec<Diagnostic> {
     }
 }
 
-/// La posizione del primo problema diventa `line`/`column`; gli altri
-/// mantengono il loro prefisso `riga:colonna:` dentro il messaggio.
+/// The first issue's position becomes `line`/`column`; remaining issues
+/// retain their `line:col:` prefix inside the message.
 fn into_error(diags: Vec<Diagnostic>) -> CompilationError {
     let first = &diags[0];
     let mut parts = vec![first.message.clone()];
@@ -139,8 +139,8 @@ fn into_error(diags: Vec<Diagnostic>) -> CompilationError {
     CompilationError { message: parts.join("; "), line: first.line, column: first.column }
 }
 
-/// `state x: T = v;` e' zucchero per un'assegnazione all'inizio di `init()`.
-/// Senza questo passo il valore iniziale veniva accettato ma mai applicato.
+/// `state x: T = v;` desugars to an assignment at the start of `init()`.
+/// Without this step the initial value would be accepted but never applied.
 fn apply_state_defaults(program: &mut ast::Program) {
     let defaults: Vec<ast::Stmt> = program
         .contract
@@ -286,7 +286,7 @@ contract Stats {
     fn tuple_literals_follow_declared_types() {
         let src = STATS.replace("return (label, height);", "return (label, 7);");
         let r = compile_luxa(&src).expect("compile");
-        // il secondo elemento e' dichiarato u64: letterale nudo, non Uint256
+        // second element is declared u64: bare literal, not Uint256
         assert!(r.cosmwasm_code.contains("&(LABEL.load(deps.storage)?, 7)"), "{}", r.cosmwasm_code);
     }
 
@@ -296,7 +296,7 @@ contract Stats {
         assert!(compile_luxa(&arity).unwrap_err().message.contains("provides 2 values"));
 
         let scalar_ret = STATS.replace("return (a, b, c);", "return a;");
-        assert!(compile_luxa(&scalar_ret).unwrap_err().message.contains("usa `return (a, b, ...);`"));
+        assert!(compile_luxa(&scalar_ret).unwrap_err().message.contains("use `return (a, b, ...);`"));
 
         let in_state = STATS.replace("c: u256; label", "c: (u256, u256); label");
         assert!(compile_luxa(&in_state).unwrap_err().message.contains("only allowed as a query return type"));
@@ -328,7 +328,7 @@ contract Logic {
         assert!(r.solidity_code.contains("(x % 2)") && r.cosmwasm_code.contains("% Uint256::from(2u128)"));
         // `else if` -> due rami else annidati
         assert_eq!(r.solidity_code.matches("} else {").count(), 2, "{}", r.solidity_code);
-        // UTF-8 intatto, e `unicode"..."` con escape su Solidity
+        // intact UTF-8, and escaped `unicode"..."` on Solidity
         assert!(r.cosmwasm_code.contains("نطاق غير صالح"), "{}", r.cosmwasm_code);
         assert!(r.solidity_code.contains("unicode\"نطاق غير صالح\""), "{}", r.solidity_code);
         assert!(r.solidity_code.contains("unicode\"مرحبا \\\"x\\\"\""), "{}", r.solidity_code);
@@ -359,12 +359,12 @@ contract Staking {
         assert!(r.solidity_code.contains("revert InsufficientStake(stake[msg.sender], amount);"), "{}", r.solidity_code);
         assert!(r.solidity_code.contains("revert Cooldown("), "{}", r.solidity_code);
         assert!(r.solidity_code.contains("uint64(block.timestamp)"), "{}", r.solidity_code);
-        // CosmWasm: helper tipizzato, uso nel verify, time dal blocco
+        // CosmWasm: typed helper, used in verify, block timestamp
         assert!(r.cosmwasm_code.contains("pub fn err_insufficient_stake(have: Uint256, need: Uint256) -> StdError"), "{}", r.cosmwasm_code);
         assert!(r.cosmwasm_code.contains("format!(\"InsufficientStake(have={}, need={})\", have, need)"), "{}", r.cosmwasm_code);
         assert!(r.cosmwasm_code.contains("return Err(err_insufficient_stake("), "{}", r.cosmwasm_code);
         assert!(r.cosmwasm_code.contains("env.block.time.seconds()"), "{}", r.cosmwasm_code);
-        // attributi evento = nomi dei campi
+        // event attributes match declared field names
         for key in ["\"who\"", "\"amount\"", "\"at\""] {
             assert!(r.cosmwasm_code.contains(&format!(".add_attribute({key}, ")), "{key}\n{}", r.cosmwasm_code);
         }
@@ -378,8 +378,8 @@ contract Staking {
         assert!(msg(STAKING.replace("Cooldown(last", "Cooldwn(last")).contains("Cooldwn"));
         assert!(msg(STAKING.replace("stake[caller] -= amount;", "Cooldown(1);")).contains("can only be used as a `verify` message"));
         assert!(msg(STAKING.replace("error Cooldown", "error InsufficientStake(x: u64);\n    error Cooldown")).contains("declared more than once"));
-        assert!(msg(STAKING.replace("amount: u256)", "time: u256)")).contains("identificatore predefinito"));
-        assert!(msg(STAKING.replace("emit Unstaked(caller, amount, time);", "emit Unstaked(caller, amount);")).contains("ha 3 campi"));
+        assert!(msg(STAKING.replace("amount: u256)", "time: u256)")).contains("built-in identifier"));
+        assert!(msg(STAKING.replace("emit Unstaked(caller, amount, time);", "emit Unstaked(caller, amount);")).contains("has 3 fields"));
         assert!(msg(STAKING.replace("who: address", "_who: address")).contains("cannot start with `_`"));
     }
 
@@ -394,13 +394,13 @@ contract Mix {
 "#;
 
     fn type_err(src: &str) -> String {
-        compile_luxa(src).expect_err("doveva essere rifiutato").message
+        compile_luxa(src).expect_err("expected error").message
     }
 
     #[test]
     fn mixing_u64_and_u256_is_a_type_error_with_hint() {
         let m = type_err(MIX);
-        assert!(m.contains("`u64` e `u256`") && m.contains("u256(x)"), "{m}");
+        assert!(m.contains("`u64` and `u256`") && m.contains("u256(x)"), "{m}");
     }
 
     #[test]
@@ -479,19 +479,19 @@ contract F {
 
     #[test]
     fn errors_carry_line_and_column() {
-        // type error: `a = caller;` sta alla riga 4, colonna 9
+        // type error: `a = caller;` is at line 4, column 9
         let src = "contract T {\n    state { a: u256; }\n    action f() {\n        a = caller;\n    }\n}\n";
         let e = compile_luxa(src).unwrap_err();
         assert_eq!((e.line, e.column), (4, 9), "{e}");
         assert!(e.to_string().starts_with("luxac error at line 4:9: "), "{e}");
 
-        // errore di nomi (check.rs) dentro un `else if`: riga 6, colonna 13
+        // name error (check.rs) inside an `else if`: line 6, column 13
         let src = "contract T {\n    state { a: u256; }\n    action f() {\n        if (a > 1) { a = 1; }\n        else if (a > 2) {\n            a = colar;\n        }\n    }\n}\n";
         let e = compile_luxa(src).unwrap_err();
         assert_eq!((e.line, e.column), (6, 13), "{e}");
         assert!(e.message.contains("colar"), "{e}");
 
-        // errore di sintassi: manca il `;`
+        // syntax error: missing `;`
         let src = "contract T {\n    state { a: u256; }\n    action f() {\n        a = 1\n    }\n}\n";
         let e = compile_luxa(src).unwrap_err();
         assert_eq!(e.line, 5, "{e}");
@@ -499,7 +499,7 @@ contract F {
     }
 
     fn pos(src: &str) -> (usize, usize) {
-        let e = compile_luxa(src).expect_err("doveva essere rifiutato");
+        let e = compile_luxa(src).expect_err("expected error");
         (e.line, e.column)
     }
 
@@ -521,7 +521,7 @@ contract F {
         ];
         for (src, want) in cases {
             let m = msg(src);
-            assert!(m.contains(want), "{src}\n  atteso: {want}\n  trovato: {m}");
+            assert!(m.contains(want), "{src}\n  expected: {want}\n  found: {m}");
             // niente formato Debug di Rust nei messaggi
             assert!(!m.contains("Symbol(") && !m.contains("Ident(") && !m.contains("Number("), "{m}");
         }
@@ -529,17 +529,17 @@ contract F {
 
     #[test]
     fn declaration_errors_have_positions() {
-        // tipo di stato sconosciuto: nome `a` alla riga 2, colonna 13
+        // unknown state type: name `a` at line 2, column 13
         assert_eq!(pos("contract T {\n    state { a: foo; }\n}\n"), (2, 13));
-        // costante non letterale: nome `K` alla riga 2, colonna 14
+        // non-literal constant: name `K` at line 2, column 14
         assert_eq!(pos("contract T {\n    constant K: u256 = 1 + 2;\n}\n"), (2, 14));
-        // campo di evento che inizia con `_`: riga 3, colonna 13
+        // event field starting with `_`: line 3, column 13
         assert_eq!(pos("contract T {\n    state { a: u256; }\n    event E(_x: u256)\n}\n"), (3, 13));
-        // tipo di parametro sconosciuto: `p` alla riga 3, colonna 14
+        // unknown parameter type: `p` at line 3, column 14
         assert_eq!(pos("contract T {\n    state { a: u256; }\n    action f(p: foo) { a = 1; }\n}\n"), (3, 14));
-        // `use` di un modulo che non esiste: riga 1, colonna 1
+        // `use` of a nonexistent module: line 1, column 1
         assert_eq!(pos("use luxa::nope;\ncontract T { state { a: u256; } }\n"), (1, 1));
-        // errore dichiarato due volte: seconda dichiarazione, riga 4, colonna 11
+        // error declared twice: second declaration at line 4, column 11
         assert_eq!(
             pos("contract T {\n    state { a: u256; }\n    error Boom();\n    error Boom();\n}\n"),
             (4, 11)
@@ -554,7 +554,7 @@ contract F {
         assert_eq!(at, vec![(4, 9), (5, 9), (6, 9)], "{d:?}");
         assert!(d.iter().all(|x| x.severity == "error" && !x.message.starts_with(char::is_numeric)));
         assert!(diagnose(VAULT).is_empty());
-        // errore di sintassi: un solo problema, con posizione
+        // syntax error: single issue with position
         let p = diagnose("contract T {\n    state { a: u256; }\n    action f() { a = 1 }\n}\n");
         assert_eq!(p.len(), 1);
         assert_eq!(p[0].line, 3);

@@ -1,17 +1,17 @@
-//! Type checker di LX: gira dopo `check.rs` (che risolve i nomi) e prima dei
-//! generatori. Dà un tipo a ogni espressione e riporta gli errori *a livello LX*,
-//! invece di lasciarli emergere come errori del Rust/Solidity generato.
+//! LX type checker: runs after `check.rs` (name resolution) and before code
+//! generation. Assigns a type to every expression and reports errors *at the LX level*,
+//! instead of letting them surface from generated Rust/Solidity.
 //!
 //! Principi:
-//! - Nessuna conversione implicita tra `u64` e `u256` (su CosmWasm sono tipi Rust
-//!   diversi): servono `u256(x)` / `u64(x)`. Un letterale intero si adatta al tipo
-//!   atteso; un `fixed` richiede un letterale decimale (`2.0`).
-//! - La moltiplicazione/divisione `fixed` e' accettata solo nelle forme che i
-//!   generatori sanno scalare correttamente (vedi `scalable`), altrimenti il
-//!   contratto compilerebbe ma con la scala sbagliata.
-//! - Le regole rispecchiano cio' che i generatori sanno davvero compilare
-//!   (niente `u128`, niente indicizzazione di `list`, ecc.): meglio un errore
-//!   chiaro qui che un errore criptico nel codice generato.
+//! - No implicit conversion between `u64` and `u256` (different Rust types on
+//!   CosmWasm): use `u256(x)` / `u64(x)`. Integer literals adapt to the expected
+//!   type; `fixed` requires a decimal literal (`2.0`).
+//! - `fixed` multiplication/division is accepted only in forms that code
+//!   generators can scale properly (see `scalable`), otherwise the contract
+//!   would compile with the wrong scale.
+//! - Rules mirror what the generators can actually compile
+//!   (no `u128`, no indexing into `list`, etc.): better a clear error here
+//!   than a cryptic error in generated code.
 
 use std::collections::HashMap;
 
@@ -23,7 +23,7 @@ enum Ty {
     U64,
     U128,
     U256,
-    /// `fixed` e `confidence`: interi scalati di 10^18
+    /// `fixed` and `confidence`: integers scaled by 10^18
     Fixed,
     Bool,
     Address,
@@ -32,9 +32,9 @@ enum Ty {
     Map(Box<Ty>, Box<Ty>),
     List(Box<Ty>),
     Tuple(Vec<Ty>),
-    /// Letterale intero non ancora legato a un tipo (si adatta al contesto).
+    /// Integer literal not yet bound to a type (adapts to context).
     IntLit,
-    /// Errore gia' riportato: silenzia gli errori a cascata.
+    /// Already-reported error: suppresses cascading errors.
     Err,
 }
 
@@ -88,7 +88,7 @@ fn lower(t: &Type) -> Result<Ty, String> {
     })
 }
 
-/// Tipi che i generatori non sanno compilare, a qualsiasi profondita'.
+/// Types that code generators cannot compile, at any nesting depth.
 fn unsupported(ty: &Ty) -> Option<String> {
     match ty {
         Ty::U128 => Some("`u128` is not supported by the CosmWasm code generator; use `u256`".into()),
@@ -127,7 +127,7 @@ fn unify(l: &Ty, r: &Ty) -> Option<Ty> {
     }
 }
 
-/// Firma tipizzata delle funzioni della stdlib (gli helper generati usano `Uint256`/`uint256`).
+/// Typed signatures for stdlib functions (generated helpers use `Uint256`/`uint256`).
 fn std_sig(f: &stdlib::StdFn) -> (Vec<Ty>, Ty) {
     match (f.module, f.name) {
         ("math", "sqrt") | ("math", "abs") => (vec![Ty::U256], Ty::U256),
@@ -137,7 +137,7 @@ fn std_sig(f: &stdlib::StdFn) -> (Vec<Ty>, Ty) {
     }
 }
 
-/// L'ultima istruzione garantisce un `return` su ogni percorso?
+/// Does the last statement guarantee a `return` on every branch?
 fn always_returns(stmts: &[Stmt]) -> bool {
     match stmts.last().map(|s| &s.kind) {
         Some(StmtKind::Return(_)) => true,
@@ -164,12 +164,12 @@ struct Tc<'a> {
     ret: Option<Ty>,
     kind: FnKind,
     ctx: String,
-    /// Posizione (riga, colonna) dell'istruzione in esame; (0, 0) = sconosciuta.
+    /// Position (line, column) of the current statement; (0, 0) = unknown.
     pos: (usize, usize),
     errors: Vec<String>,
 }
 
-/// Restituisce tutti i problemi di tipo trovati (vuoto = contratto ben tipato).
+/// Returns all type issues found (empty = well-typed contract).
 pub fn typecheck<'a>(program: &'a Program) -> Vec<String> {
     let c = &program.contract;
     let mut tc = Tc {
@@ -280,9 +280,9 @@ impl<'a> Tc<'a> {
         self.errors.push(m);
     }
 
-    // ---- tipi dichiarati --------------------------------------------------
+    // ---- declared types ---------------------------------------------------
 
-    /// Tipo di una variabile di stato: le map sono ammesse, ma solo semplici.
+    /// State variable type: maps are allowed, but only simple ones.
     fn state_ty(&mut self, t: &Type) -> Ty {
         let ty = match lower(t) {
             Ok(ty) => ty,
@@ -311,7 +311,7 @@ impl<'a> Tc<'a> {
         ty
     }
 
-    /// Tipo di un valore (parametro, campo, `let`, ritorno): niente `map`.
+    /// Value type (parameter, field, `let`, return): no `map`.
     fn value_ty(&mut self, t: &Type) -> Ty {
         let ty = match lower(t) {
             Ok(ty) => ty,
@@ -401,7 +401,7 @@ impl<'a> Tc<'a> {
                         self.assign_check(&vt, &d, &format!("`let {name}`"));
                         d
                     }
-                    // `let x = 5;` -> u256 (come i generatori)
+                    // `let x = 5;` -> u256 (matching the generators)
                     None if vt == Ty::IntLit => Ty::U256,
                     None => vt,
                 };
@@ -424,7 +424,7 @@ impl<'a> Tc<'a> {
                     _ => None,
                 };
                 match declared {
-                    Some((n, tys, args)) => self.args_check(&format!("errore `{n}`"), &tys, args),
+                    Some((n, tys, args)) => self.args_check(&format!("error `{n}`"), &tys, args),
                     None => {
                         let mt = self.expr(message);
                         if !assignable(&mt, &Ty::Str) {
@@ -489,7 +489,7 @@ impl<'a> Tc<'a> {
                     }
                 }
                 (Expr::Tuple(items), _) => {
-                    // arita'/uso scorretto: gia' segnalato da `check.rs`
+                    // arity/invalid usage: already reported by `check.rs`
                     for it in items {
                         self.expr(it);
                     }
@@ -539,7 +539,7 @@ impl<'a> Tc<'a> {
         }
     }
 
-    /// Tipo del bersaglio di un'assegnazione (None se gia' segnalato/invalido).
+    /// Type of an assignment target (None if already reported/invalid).
     fn target(&mut self, t: &'a Expr) -> Option<Ty> {
         match t {
             Expr::Ident(n) => {
@@ -565,7 +565,7 @@ impl<'a> Tc<'a> {
                         }
                         Some(ty)
                     }
-                    None => None, // costanti/builtin/ignoti: gia' segnalato da `check.rs`
+                    None => None, // constants/builtins/unknown: already reported by `check.rs`
                 }
             }
             Expr::Index(b, i) => self.index(b, i, true),
@@ -616,7 +616,7 @@ impl<'a> Tc<'a> {
             Expr::Binary(l, op, r) => self.binary(op, l, r),
             Expr::Grouping(inner) => self.expr(inner),
             Expr::Tuple(items) => {
-                // le tuple fuori da `return` sono gia' rifiutate da `check.rs`
+                // tuples outside `return` are already rejected by `check.rs`
                 for it in items {
                     self.expr(it);
                 }
@@ -655,7 +655,7 @@ impl<'a> Tc<'a> {
         Ty::Err
     }
 
-    /// `base[idx]`. `write` = e' il bersaglio di un'assegnazione.
+    /// `base[idx]`. `write` = true when target of an assignment.
     fn index(&mut self, b: &'a Expr, i: &'a Expr, write: bool) -> Option<Ty> {
         let idx = self.expr(i);
         let name = match b {
@@ -678,7 +678,7 @@ impl<'a> Tc<'a> {
         }
         match base {
             Ty::Map(k, v) => {
-                self.assign_check(&idx, &k, &format!("chiave di `{name}`"));
+                self.assign_check(&idx, &k, &format!("key of `{name}`"));
                 Some(*v)
             }
             Ty::List(_) => {
@@ -719,7 +719,7 @@ impl<'a> Tc<'a> {
                     if n == "u64" { Ty::U64 } else { Ty::U256 }
                 }
                 _ => {
-                    // funzione sconosciuta / errore fuori da `verify`: gia' segnalato da `check.rs`
+                    // unknown function / error outside `verify`: already reported by `check.rs`
                     for a in args {
                         self.expr(a);
                     }
@@ -746,8 +746,8 @@ impl<'a> Tc<'a> {
         }
     }
 
-    /// Operando a virgola fissa che i generatori sanno scalare (identico a
-    /// `fixed_operand` nei due codegen): letterale decimale o costante `fixed`.
+    /// Fixed-point operand that generators can scale (identical to
+    /// `fixed_operand` in both codegens): decimal literal or `fixed` constant.
     fn scalable(&self, e: &Expr) -> bool {
         match e {
             Expr::FloatLit(_) => true,
@@ -836,10 +836,10 @@ impl<'a> Tc<'a> {
         }
     }
 
-    /// `*` e `/` con la semantica a virgola fissa dei generatori:
-    /// - per un operando "scalabile" (`1.5`, costante `fixed`) il risultato ha il tipo dell'altro lato;
-    /// - `fixed * intero` e `fixed / intero` sono operazioni grezze valide (risultato `fixed`);
-    /// - `fixed * fixed` / `intero / fixed` non scalabili darebbero la scala sbagliata: errore.
+    /// `*` and `/` with the generators' fixed-point semantics:
+    /// - for a "scalable" operand (`1.5`, `fixed` constant), result takes the other side's type;
+    /// - `fixed * int` and `fixed / int` are valid raw operations (result is `fixed`);
+    /// - non-scalable `fixed * fixed` / `int / fixed` would give the wrong scale: error.
     fn muldiv(&mut self, op: &str, le: &Expr, re: &Expr, l: &Ty, r: &Ty) -> Ty {
         if self.scalable(re) && l.is_num_or_lit() {
             return l.clone();

@@ -22,7 +22,7 @@ contract MojoToken {
     event Transfer(from: address, to: address, amount: u256);
     event Burn(burner: address, amount: u256);
 
-    // Inizializzazione: alloca esattamente 1,000,000 MOJO al creatore
+    // Initialization: allocates exactly 1,000,000 MOJO to the creator
     init() {
         owner = sender;
         name = "MOJO";
@@ -34,7 +34,7 @@ contract MojoToken {
         emit Transfer(sender, sender, total_supply);
     }
 
-    // Trasferimento standard tra utenti o verso contratti DEX
+    // Standard transfer between users or to DEX contracts
     action transfer(recipient: address, amount: u256) {
         verify amount > 0, "Transfer amount must be greater than zero";
         verify balances[sender] >= amount, "Insufficient MOJO balance";
@@ -45,7 +45,7 @@ contract MojoToken {
         emit Transfer(sender, recipient, amount);
     }
 
-    // Brucia token: riduce sia il saldo del mittente che la supply totale
+    // Burn tokens: reduces both the sender's balance and total supply
     action burn(amount: u256) {
         verify amount > 0, "Burn amount must be greater than zero";
         verify balances[sender] >= amount, "Insufficient MOJO balance to burn";
@@ -56,7 +56,7 @@ contract MojoToken {
         emit Burn(sender, amount);
     }
 
-    // Query ufficiali per il DEX e i wallet
+    // Official queries for DEXes and wallets
     query get_name() -> string {
         return name;
     }

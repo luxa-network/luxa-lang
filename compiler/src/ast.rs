@@ -13,7 +13,7 @@ pub struct Program {
     /// source order. Each entry is the dot-free path segments, e.g.
     /// `["luxa", "math"]`.
     pub uses: Vec<Vec<String>>,
-    /// Posizione (riga, colonna) di ogni `use`, parallela a `uses`.
+    /// Source position (line, column) of each `use`, parallel to `uses`.
     pub use_pos: Vec<(usize, usize)>,
     pub contract: Contract,
 }
@@ -32,7 +32,7 @@ pub struct Contract {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StateVar {
-    /// Posizione (1-based) del nome nella dichiarazione; 0 = sintetica.
+    /// 1-based position of the name in the declaration; 0 = synthetic.
     pub line: usize,
     pub col: usize,
     pub name: String,
@@ -45,7 +45,7 @@ pub struct StateVar {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Constant {
-    /// Posizione (1-based) del nome nella dichiarazione; 0 = sintetica.
+    /// 1-based position of the name in the declaration; 0 = synthetic.
     pub line: usize,
     pub col: usize,
     pub name: String,
@@ -55,18 +55,18 @@ pub struct Constant {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct EventDef {
-    /// Posizione (1-based) del nome nella dichiarazione; 0 = sintetica.
+    /// 1-based position of the name in the declaration; 0 = synthetic.
     pub line: usize,
     pub col: usize,
     pub name: String,
     pub fields: Vec<Param>,
 }
 
-/// `error InsufficientStake(have: u256, need: u256);` — errore tipizzato,
-/// usabile come messaggio di `verify`: `verify cond, InsufficientStake(a, b);`
+/// `error InsufficientStake(have: u256, need: u256);` — typed error,
+/// usable as the message in `verify`: `verify cond, InsufficientStake(a, b);`
 #[derive(Debug, Clone, Serialize)]
 pub struct ErrorDef {
-    /// Posizione (1-based) del nome nella dichiarazione; 0 = sintetica.
+    /// 1-based position of the name in the declaration; 0 = synthetic.
     pub line: usize,
     pub col: usize,
     pub name: String,
@@ -75,7 +75,7 @@ pub struct ErrorDef {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Param {
-    /// Posizione (1-based) del nome nella dichiarazione; 0 = sintetica.
+    /// 1-based position of the name in the declaration; 0 = synthetic.
     pub line: usize,
     pub col: usize,
     pub name: String,
@@ -91,8 +91,8 @@ pub enum Type {
     Map(Box<Type>, Box<Type>),
     /// `list[T]`
     List(Box<Type>),
-    /// `(T1, T2, ...)` — almeno 2 elementi. Ammessa solo come tipo di
-    /// ritorno di una `query` (vedi `check.rs`).
+    /// `(T1, T2, ...)` — at least 2 elements. Allowed only as the return
+    /// type of a `query` (see `check.rs`).
     Tuple(Vec<Type>),
 }
 
@@ -114,9 +114,9 @@ pub struct Function {
     pub body: Vec<Stmt>,
 }
 
-/// Un'istruzione con la sua posizione nel sorgente (1-based; 0 = sintetica,
-/// cioe' generata dal compilatore). `kind` e' serializzato in linea (`flatten`),
-/// quindi le chiavi JSON esistenti (`Let`, `Verify`, ...) restano al loro posto.
+/// A statement with its source position (1-based; 0 = synthetic, i.e.
+/// compiler-generated). `kind` is flattened in JSON serialization so
+/// existing JSON keys (`Let`, `Verify`, ...) remain unchanged.
 #[derive(Debug, Clone, Serialize)]
 pub struct Stmt {
     #[serde(flatten)]
@@ -163,8 +163,8 @@ pub enum Expr {
     Call(Box<Expr>, Vec<Expr>),
     Unary(String, Box<Expr>),
     Binary(Box<Expr>, String, Box<Expr>),
-    /// `(a, b, c)` — almeno 2 elementi. Ammessa solo come operando diretto di
-    /// `return` in una `query` il cui tipo di ritorno e' una tupla.
+    /// `(a, b, c)` — at least 2 elements. Allowed only as the direct operand
+    /// of `return` in a `query` whose return type is a tuple.
     Tuple(Vec<Expr>),
     /// `(expr)` — kept explicit so pretty-printers can round-trip parens if desired.
     Grouping(Box<Expr>),

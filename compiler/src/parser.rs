@@ -8,7 +8,7 @@
 use crate::ast::*;
 use crate::lexer::{TokKind, Token};
 
-/// Descrizione leggibile di un token per i messaggi d'errore (niente formato `Debug` di Rust).
+/// Human-readable token description for error messages (avoids Rust `Debug` format).
 fn describe(kind: &TokKind) -> String {
     match kind {
         TokKind::Eof => "end of file".to_string(),
@@ -288,7 +288,7 @@ impl Parser {
         Ok(EventDef { line, col, name, fields })
     }
 
-    /// `error Name(field: Type, ...);` — il `;` finale e' opzionale, come per gli eventi.
+    /// `error Name(field: Type, ...);` — trailing `;` is optional, just like events.
     fn parse_error_def(&mut self) -> PResult<ErrorDef> {
         self.expect_ident("error")?;
         let (line, col) = (self.line(), self.col());
@@ -403,7 +403,7 @@ impl Parser {
         Ok(stmts)
     }
 
-    /// Un'istruzione con la posizione del suo primo token.
+    /// A statement with the position of its first token.
     fn parse_stmt(&mut self) -> PResult<Stmt> {
         let (line, col) = (self.line(), self.col());
         let kind = self.parse_stmt_kind()?;

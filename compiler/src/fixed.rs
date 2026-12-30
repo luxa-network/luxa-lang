@@ -1,11 +1,11 @@
 //! Aritmetica a virgola fissa condivisa dai due generatori.
 //!
-//! `fixed` e `confidence` sono interi scalati di 10^18 su ENTRAMBI i target:
-//! lo stesso contratto LX deve dare gli stessi numeri su CosmWasm e su EVM.
+//! `fixed` and `confidence` are integers scaled by 10^18 on BOTH targets:
+//! the same LX contract must produce the exact same numbers on CosmWasm and EVM.
 
 pub const DECIMALS: usize = 18;
 
-/// "1.618033988749894848" -> "1618033988749894848" (18 decimali, senza zeri iniziali).
+/// "1.618033988749894848" -> "1618033988749894848" (18 decimals, no leading zeros).
 /// "99.5" -> "99500000000000000000".
 pub fn literal_to_raw(literal: &str) -> String {
     let clean = literal.replace('_', "");
@@ -23,7 +23,7 @@ pub fn literal_to_raw(literal: &str) -> String {
     }
 }
 
-/// Il tipo LX e' a virgola fissa?
+/// Returns whether the LX type is fixed-point.
 pub fn is_fixed_type_name(name: &str) -> bool {
     name == "fixed" || name == "confidence"
 }

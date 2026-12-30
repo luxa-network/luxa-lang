@@ -1,32 +1,32 @@
-//! Controllo semantico eseguito tra il parsing e la generazione del codice.
+//! Semantic check run between parsing and code generation.
 //!
-//! Il parser accetta qualsiasi identificatore; qui verifichiamo che ogni nome
-//! usato esista davvero, cosi' un contratto "compilato con successo" non
-//! contiene piu' nomi non risolti (`caller` scritto male, variabili mancanti...).
+//! The parser accepts any identifier; here we verify that every referenced
+//! name actually exists, so a "successfully compiled" contract cannot
+//! contain unresolved identifiers (misspelled `caller`, missing variables, etc.).
 
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
 use crate::stdlib;
 
-/// Identificatori predefiniti del linguaggio.
+/// Built-in language identifiers.
 const BUILTIN_IDENTS: &[&str] = &["sender", "caller", "height", "time", "value"];
-/// Funzioni predefinite chiamabili per nome.
+/// Built-in functions callable by name.
 const BUILTIN_FNS: &[&str] = &["fibo", "transfer", "u64", "u256"];
 
 struct Scope<'a> {
-    /// Tipo di ritorno dichiarato della funzione in corso (se c'e').
+    /// Declared return type of the current function (if any).
     ret: Option<&'a Type>,
     names: HashSet<&'a str>,
-    /// nome evento -> numero di campi dichiarati
+    /// event name -> number of declared fields
     events: HashMap<&'a str, usize>,
-    /// nome errore -> numero di campi dichiarati
+    /// error name -> number of declared fields
     error_defs: HashMap<&'a str, usize>,
     constants: HashSet<&'a str>,
     errors: Vec<String>,
 }
 
-/// Restituisce tutti i problemi trovati (vuoto = contratto valido).
+/// Returns all problems found (empty = valid contract).
 pub fn check(program: &Program) -> Vec<String> {
     let c = &program.contract;
     let mut errors = Vec::new();
@@ -43,9 +43,9 @@ pub fn check(program: &Program) -> Vec<String> {
     globals.extend(c.state_vars.iter().map(|v| v.name.as_str()));
     globals.extend(c.constants.iter().map(|k| k.name.as_str()));
 
-    // Le tuple non esistono come tipi di stato/parametri/eventi/costanti:
-    // Solidity non ha un tipo tupla memorizzabile. Sono ammesse solo come
-    // tipo di ritorno di una `query`.
+    // Tuples cannot be used as state/parameter/event/constant types:
+    // Solidity has no storable tuple type. They are allowed only as a
+    // `query` return type.
     for v in &c.state_vars {
         let what = at(&format!("state `{}`", v.name), v.line, v.col);
         no_tuple(&v.ty, &what, &mut errors);
@@ -80,7 +80,7 @@ pub fn check(program: &Program) -> Vec<String> {
     }
     for ev in &c.events {
         for p in &ev.fields {
-            // CosmWasm riserva alla chain le chiavi di attributo che iniziano con `_`.
+            // CosmWasm reserves attribute keys starting with `_` for the chain.
             if p.name.starts_with('_') {
                 errors.push(format!(
                     "{}: field `{}` cannot start with `_` (`_` is reserved by CosmWasm)",
@@ -133,7 +133,7 @@ pub fn check(program: &Program) -> Vec<String> {
     errors
 }
 
-/// Prefisso `riga:colonna:` al contesto, se la posizione e' nota.
+/// Prefixes `line:col:` to the context string if the position is known.
 fn at(ctx: &str, line: usize, col: usize) -> String {
     if line > 0 {
         format!("{line}:{col}: {ctx}")
@@ -160,7 +160,7 @@ fn stmt<'a>(s: &'a Stmt, sc: &mut Scope<'a>, base_ctx: &str) {
         }
         StmtKind::Verify { cond, message } => {
             expr(cond, sc, ctx);
-            // `verify c, MioErrore(a, b);` — l'errore deve essere dichiarato e con la giusta arita'.
+            // `verify c, MyError(a, b);` — the error must be declared with the matching arity.
             let declared = match message {
                 Expr::Call(callee, args) => match &**callee {
                     Expr::Ident(n) => sc.error_defs.get(n.as_str()).map(|&want| (n, want, args)),
@@ -208,7 +208,7 @@ fn stmt<'a>(s: &'a Stmt, sc: &mut Scope<'a>, base_ctx: &str) {
                     "{ctx}: `return (...)` is only allowed in a query with a tuple return type"
                 )),
             }
-            // Gli elementi si controllano uno a uno (una tupla annidata e' rifiutata da `expr`).
+            // Check each element individually (nested tuples are rejected by `expr`).
             for it in items {
                 expr(it, sc, ctx);
             }
@@ -317,7 +317,7 @@ fn expr<'a>(e: &'a Expr, sc: &mut Scope<'a>, ctx: &str) {
         }
     }
 }
-/// Rifiuta le tuple (a qualsiasi profondita') in un tipo.
+/// Rejects tuples (at any nesting depth) inside a type.
 fn no_tuple(ty: &Type, ctx: &str, errors: &mut Vec<String>) {
     match ty {
         Type::Tuple(_) => errors.push(format!(
@@ -332,7 +332,7 @@ fn no_tuple(ty: &Type, ctx: &str, errors: &mut Vec<String>) {
     }
 }
 
-/// Tipo di ritorno: la tupla e' valida solo al primo livello e solo per le query.
+/// Return type: tuples are valid only at the top level and only for queries.
 fn check_ret_type(rt: &Type, kind: FnKind, ctx: &str, errors: &mut Vec<String>) {
     match rt {
         Type::Tuple(items) => {
@@ -347,8 +347,8 @@ fn check_ret_type(rt: &Type, kind: FnKind, ctx: &str, errors: &mut Vec<String>) 
     }
 }
 
-/// Un nome utente non puo' coincidere con un identificatore predefinito: il
-/// generatore sostituirebbe silenziosamente il builtin (`time`, `height`...).
+/// User-defined names cannot collide with built-in identifiers: the code
+/// generator would silently shadow the builtin (`time`, `height`, ...).
 fn reserved(name: &str, ctx: &str, errors: &mut Vec<String>) {
     if BUILTIN_IDENTS.contains(&name) {
         errors.push(format!(

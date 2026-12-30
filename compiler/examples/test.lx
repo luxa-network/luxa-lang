@@ -2,11 +2,11 @@ version = 1.0;
 
 contract TestIDE {
     state {
-        valore: u999; // Tipo non valido
+        value: u999; // Invalid type
     }
 
     action test() {
         let a = 10;
-        a = 20; // Variabile non mutabile
+        a = 20; // Immutable variable
     }
 }

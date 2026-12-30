@@ -20,7 +20,7 @@ pub enum TokKind {
 pub struct Token {
     pub kind: TokKind,
     pub line: usize,
-    /// Colonna 1-based (in byte) dell'inizio del token.
+    /// 1-based column (in bytes) of the start of the token.
     pub col: usize,
 }
 
@@ -28,7 +28,7 @@ pub struct Lexer<'a> {
     src: &'a [u8],
     pos: usize,
     line: usize,
-    /// Offset del primo byte della riga corrente (per calcolare la colonna).
+    /// Byte offset of the first byte of the current line (used to compute column).
     line_start: usize,
 }
 
@@ -140,8 +140,8 @@ impl<'a> Lexer<'a> {
 
     fn lex_string(&mut self) -> String {
         self.bump(); // opening quote
-        // Si accumulano BYTE e si decodifica una volta sola alla fine: spingere
-        // `byte as char` corrompeva ogni carattere UTF-8 multibyte (arabo, accenti...).
+        // Accumulate BYTES and decode once at the end: pushing `byte as char`
+        // would corrupt multibyte UTF-8 characters (Arabic, accents, etc.).
         let mut buf: Vec<u8> = Vec::new();
         loop {
             match self.bump() {
